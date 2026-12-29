@@ -7,9 +7,14 @@
 # Starts from the rc.4 minimal preset (short complete persona, read_image,
 # persistent shell, basic compaction) and adds:
 #   - AGENTS.md / CLAUDE.md workspace instructions, with a bounded budget
-#   - filesystem skills, discovered from the standard roots, loaded on demand
+#   - filesystem skills from the standard roots and the packaged
+#     dsh-agent-preset skills, loaded on demand; official skills that do not
+#     belong in Sparrow are excluded by exact name
 #   - native read/write/edit, without the overlapping apply_patch or grep/glob
 #   - the standard web_search/web_fetch tools
+#   - inline image output and file links: complete persona suppresses the host's
+#     shared deliverable-file-references guidance, so the persona carries the
+#     short Markdown conventions itself
 #
 # The scoped native registry allow-list keeps host-wide additions such as
 # cua_run_code out of Sparrow while leaving other presets untouched.
@@ -28,7 +33,22 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: You are a helpful software engineer assistant.
+              prefix: |-
+                You are a helpful software engineer assistant.
+                Reply in the user's language.
+
+                Read a file before changing it, keep edits focused, and verify with
+                the project's own checks. Prefer the native read/write/edit tools
+                for files; use the mounted shell for searching and commands
+                (grep/glob tools are not available).
+
+                When an image helps the user see a result, save it to a file and
+                embed it in your reply as Markdown: `![Description](</absolute/path/to/image.png>)`.
+                Use an absolute path, forward slashes on Windows (e.g.
+                `</C:/path/image.png>`), and angle brackets around the destination.
+
+                Link other files you mention as `[name](</absolute/path>)`; keep
+                the final response concise.
               complete: true
               includeRuntimeContext: false
           - id: agent-instructions
@@ -68,6 +88,10 @@
                 - computer-use
                 - office
                 - personalized-pages
+                - dsh-doc
+                - dsh-upgrade-plugin
+                - official-plugins
+                - diagnose-windows-sandbox-acl
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
