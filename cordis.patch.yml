@@ -4,22 +4,30 @@
 # permission defaults, and modifies no other session. Every referenced package
 # ships with dsh-base + dsh-web-app.
 #
-# Starts from the rc.4 minimal preset (short complete persona, read_image,
-# persistent shell, basic compaction) and adds:
+# Starts from the minimal preset (short complete persona, read_image, basic
+# compaction) and adds:
 #   - AGENTS.md / CLAUDE.md workspace instructions, with a bounded budget
 #   - filesystem skills from the standard roots and the packaged
 #     dsh-agent-preset skills, loaded on demand; official skills that do not
 #     belong in Sparrow are excluded by exact name
 #   - native read/write/edit, without the overlapping apply_patch or grep/glob
 #   - the standard web_search/web_fetch tools
+#   - the standard shell pair and background jobs: a fresh shell process per
+#     call, run_in_background, timeout promotion, and job_output/job_list/
+#     job_kill. The web surface disables these rows on the host plane, so the
+#     preset mounts them itself the way `standard` does.
 #   - inline image output and file links: complete persona suppresses the host's
 #     shared deliverable-file-references guidance, so the persona carries the
 #     short Markdown conventions itself
 #
-# The scoped native registry allow-list keeps host-wide additions such as
-# cua_run_code out of Sparrow while leaving other presets untouched.
+# Sparrow takes standard's shell-and-jobs layer instead of minimal's persistent
+# PTY shell: a long-lived PTY shell has no run_in_background, so a build that
+# outlives the tool timeout could only be collected by polling the same shell.
 # The shell pair selects the right dialect for the platform. Only one of bash
 # and pwsh is mounted for any given process.
+#
+# The scoped native registry allow-list keeps host-wide additions such as
+# cua_run_code out of Sparrow while leaving other presets untouched.
 
 - insert:
     - id: preset-sparrow
@@ -68,19 +76,15 @@
                 - skill
                 - web_search
                 - web_fetch
+                - job_output
+                - job_list
+                - job_kill
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:
-              read: true
-              readImage: true
-              write: true
-              edit: true
               applyPatch: false
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
-            config:
-              customSkillDirs:
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
             config:
@@ -95,8 +99,6 @@
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
-              search: true
-              fetch: true
               searchTimeoutMs: 60000
           - id: compaction
             name: cordis:group
@@ -108,48 +110,11 @@
                 name: '@deepseek-ai/dsh-compaction-basic'
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
-          - id: persistent-shell
-            name: cordis:group
-            group: true
-            isolate:
-              terminals: true
-            config:
-              - id: pty
-                name: '@deepseek-ai/dsh-terminal'
-              - id: terminal-bash
-                name: '@deepseek-ai/dsh-terminal-bash'
-                disabled: !!js process.platform === 'win32'
-                config:
-                  timeoutMs: 300000
-              - id: persistent-bash
-                name: '@deepseek-ai/dsh-tool-bash-persistent'
-                disabled: !!js process.platform === 'win32'
-                config:
-                  timeoutMs: 300000
-                  description: |-
-                    Run commands in a bash shell
-                    * When invoking this tool, the contents of the "command" parameter does NOT need to be XML-escaped.
-                    * Network access depends on the task environment. Prefer configured mirrors/proxies when they are available.
-                    * State is persistent across command calls and discussions with the user.
-                    * To inspect a particular line range of a file, e.g. lines 10-25, try 'sed -n 10,25p /path/to/the/file'.
-                    * Please avoid commands that may produce a very large amount of output.
-                    * Please run long lived commands in the background, e.g. 'sleep 10 &' or start a server in the background.
-              - id: terminal-pwsh
-                name: '@deepseek-ai/dsh-terminal-bash'
-                disabled: !!js process.platform !== 'win32'
-                config:
-                  shellDialect: pwsh
-                  timeoutMs: 300000
-              - id: persistent-pwsh
-                name: '@deepseek-ai/dsh-tool-pwsh-persistent'
-                disabled: !!js process.platform !== 'win32'
-                config:
-                  timeoutMs: 300000
-                  description: |-
-                    Run commands in a PowerShell shell
-                    * When invoking this tool, the contents of the "command" parameter does NOT need to be XML-escaped.
-                    * You don't have access to the internet via this tool.
-                    * State is persistent across command calls and discussions with the user.
-                    * Use native Windows paths (C:\...) and $env:NAME variables; this is PowerShell, not bash.
-                    * Please avoid commands that may produce a very large amount of output.
-                    * Please run long lived commands in the background, e.g. 'Start-Job' or start a server with Start-Process.
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
